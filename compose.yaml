@@ -1,0 +1,19 @@
+services:
+  issueradar:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-4173}:4173"
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      ALLOW_CLONE: ${ALLOW_CLONE:-0}
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+    volumes:
+      - radar-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  radar-data:

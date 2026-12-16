@@ -1,0 +1,38 @@
+{
+  "name": "issueradar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "tsx server/index.ts --dev",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build && tsc -p tsconfig.server.json",
+    "start": "node dist/server/index.js",
+    "test": "tsx --test test/*.test.ts",
+    "test:ui": "playwright test",
+    "test:live": "tsx test/live.ts",
+    "format": "prettier --write server shared src test *.ts *.json index.html !package-lock.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "express": "^5.1.0",
+    "lucide-react": "^0.545.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.1",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.14",
+    "@types/react-dom": "^19.1.9",
+    "prettier": "^3.10.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.7"
+  }
+}
