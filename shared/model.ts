@@ -165,6 +165,11 @@ export interface Snapshot {
   rate: number | null
   reset: number
 }
+export type BrowseSnapshot = {
+  repos: Pick<Repo, 'id' | 'enabled' | 'last' | 'branch' | 'guides' | 'warnings'>[]
+  issues: Issue[]
+}
+export type Dashboard = { mode: 'public'; data: BrowseSnapshot } | { mode: 'owner'; data: Snapshot }
 export interface Inspection {
   files: { path: string; symbols: string[]; url: string; source: string }[]
   frameworks: string[]

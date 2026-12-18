@@ -13,15 +13,15 @@ import {
 import {
   link,
   names,
+  type BrowseSnapshot,
   type Inspection,
   type Issue,
-  type Repo,
   type Snapshot,
   type Weights,
 } from '../shared/model.js'
 import { Badges, Brand, Dialog, External, fmt, Score, api } from './ui.js'
 import { Actions, type MarkIssue } from './explorer.js'
-export function Guidance({ r }: { r: Repo }) {
+export function Guidance({ r }: { r: Pick<BrowseSnapshot['repos'][number], 'guides' | 'warnings'> }) {
   return (
     <>
       <h3>Contribution guidelines</h3>
@@ -50,21 +50,23 @@ export function Guidance({ r }: { r: Repo }) {
 export function Detail({
   i,
   data,
+  owner,
   close,
   mark,
 }: {
   i: Issue
-  data: Snapshot
+  data: BrowseSnapshot
+  owner?: Pick<Snapshot, 'settings' | 'clone'>
   close: () => void
-  mark: MarkIssue
+  mark?: MarkIssue
 }) {
   const [tab, setTab] = useState(0),
     [result, set] = useState<Inspection>(),
     [busy, setBusy] = useState(false),
     [err, error] = useState('')
   const r = data.repos.find((r) => r.id === i.repo)!,
-    weights = data.settings.weights,
-    total = Object.values(weights).reduce((a, b) => a + b)
+    weights = owner?.settings.weights,
+    total = weights ? Object.values(weights).reduce((a, b) => a + b) : 0
   async function inspect(local: boolean) {
     setBusy(true)
     error('')
@@ -90,7 +92,7 @@ export function Detail({
               <IssueTitle title={i.title} />
             </h2>
           </div>
-          <Actions i={i} mark={mark} />
+          {mark && <Actions i={i} mark={mark} />}
         </div>
         <Badges i={i} />
         <div className="row wrap">
@@ -175,7 +177,7 @@ export function Detail({
                 <div className="row">
                   <b>{names[k]}</b>
                   <span>
-                    {i.values[k]}/100 × {Math.round((100 * weights[k]) / total)}%
+                    {i.values[k]}/100{weights && ' × ' + Math.round((100 * weights[k]) / total) + '%'}
                   </span>
                 </div>
                 <progress value={i.values[k]} max={100} />
@@ -222,18 +224,20 @@ export function Detail({
               </div>
             ))}
             {!i.files.length && <p>No matching paths found.</p>}
-            <div className="row wrap">
-              <button disabled={busy} className="outline" onClick={() => inspect(false)}>
-                <Search />
-                {busy ? 'Inspecting…' : 'Inspect source'}
-              </button>
-              {data.clone && (
-                <button className="outline" disabled={busy} onClick={() => inspect(true)}>
-                  <Code2 />
-                  Inspect shallow clone
+            {owner && (
+              <div className="row wrap">
+                <button disabled={busy} className="outline" onClick={() => inspect(false)}>
+                  <Search />
+                  {busy ? 'Inspecting…' : 'Inspect source'}
                 </button>
-              )}
-            </div>
+                {owner.clone && (
+                  <button className="outline" disabled={busy} onClick={() => inspect(true)}>
+                    <Code2 />
+                    Inspect shallow clone
+                  </button>
+                )}
+              </div>
+            )}
             {err && <p className="warn">{err}</p>}
             {result && (
               <>

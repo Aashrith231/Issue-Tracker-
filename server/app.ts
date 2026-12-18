@@ -1,7 +1,7 @@
 import express from 'express'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { defaults, type Snapshot } from '../shared/model.js'
+import { defaults, link, type BrowseSnapshot, type Dashboard, type Snapshot } from '../shared/model.js'
 import { Github, GitError, source } from './github.js'
 import { Store } from './store.js'
 import { Scanner } from './scan.js'
@@ -36,6 +36,7 @@ export function createApp(db: Store, gh = new Github(db)) {
   app.disable('x-powered-by')
   const hosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', process.env.PUBLIC_HOST?.toLowerCase()])
   const password = process.env.APP_PASSWORD
+  const publicDashboard = process.env.PUBLIC_DASHBOARD === '1' && !!password
   const hash = (value: string) => createHash('sha256').update(value).digest()
   const expected = password ? hash('Basic ' + Buffer.from('issueradar:' + password).toString('base64')) : null
   app.use((req, res, next) => {
@@ -49,11 +50,22 @@ export function createApp(db: Store, gh = new Github(db)) {
       'Content-Security-Policy':
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
     })
+    const read = req.method === 'GET' || req.method === 'HEAD'
+    const publicPage =
+      publicDashboard &&
+      read &&
+      (req.path === '/' ||
+        req.path === '/api/dashboard' ||
+        req.path === '/radar.svg' ||
+        /^\/assets\/[\w.-]+$/.test(req.path))
+    if (req.path === '/admin' || req.path === '/admin/') res.set('Cache-Control', 'no-store')
     if (
       expected &&
+      !publicPage &&
       req.path !== '/api/health' &&
       !timingSafeEqual(hash(req.get('authorization') || ''), expected)
     ) {
+      res.set('Cache-Control', 'no-store')
       res.set('WWW-Authenticate', 'Basic realm="IssueRadar", charset="UTF-8"')
       return res.status(401).json({ error: 'Sign in to IssueRadar.' })
     }
@@ -75,8 +87,8 @@ export function createApp(db: Store, gh = new Github(db)) {
     db.all('SELECT 1')
     res.json({ ok: true })
   })
-  app.get('/api/state', (_req, res) => {
-    const result: Snapshot = {
+  function ownerSnapshot(): Snapshot {
+    return {
       repos: db.repos(),
       issues: db.issues(),
       closed: db.closed(),
@@ -89,7 +101,35 @@ export function createApp(db: Store, gh = new Github(db)) {
       rate: gh.remaining,
       reset: gh.reset,
     }
-    res.json(result)
+  }
+  app.get('/api/state', (_req, res) => res.json(ownerSnapshot()))
+  app.get('/api/dashboard', (_req, res) => {
+    if (!publicDashboard) {
+      res.json({ mode: 'owner', data: ownerSnapshot() } satisfies Dashboard)
+      return
+    }
+    const repos = db
+      .repos()
+      .filter((r) => r.enabled && r.last && !r.error)
+      .map(({ id, enabled, last, branch, guides }) => ({ id, enabled, last, branch, guides, warnings: [] }))
+    const published = new Set(repos.map((r) => r.id))
+    const issues: BrowseSnapshot['issues'] = db
+      .issues()
+      .filter((i) => published.has(i.repo))
+      .map((i) => {
+        // A token can see linked PRs in other repositories. Publish only links from the scanned repo.
+        const repoUrl = link(i.repo).toLowerCase()
+        const sameRepo = (pr: { url: string }) => pr.url.toLowerCase().startsWith(repoUrl + '/pull/')
+        return {
+          ...i,
+          pulls: i.pulls.filter(sameRepo),
+          similar: i.similar.filter(sameRepo),
+          evidence: i.evidence.filter((e) => e.url.toLowerCase().startsWith(repoUrl + '/issues/')),
+          saved: false,
+          stage: 'none',
+        }
+      })
+    res.json({ mode: 'public', data: { repos, issues } } satisfies Dashboard)
   })
   app.post('/api/discover', async (req, res) => {
     const inputs = z.array(z.string().min(1).max(250)).min(1).max(100).parse(req.body.sources)

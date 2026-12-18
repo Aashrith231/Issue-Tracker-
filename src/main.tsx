@@ -22,7 +22,7 @@ import {
 import '@fontsource-variable/inter'
 import './style.css'
 import './layout.css'
-import { key, link, type Issue, type Mark, type Snapshot } from '../shared/model.js'
+import { key, link, type Dashboard, type Issue, type Mark, type Snapshot } from '../shared/model.js'
 import { api, External, fmt } from './ui.js'
 import { Explorer, Menu } from './explorer.js'
 import { Landscape } from './landscape.js'
@@ -37,8 +37,9 @@ const nav = [
   ['Repositories', FolderGit2],
   ['Settings', Settings],
 ] as const
+const ownerRoute = /^\/admin\/?$/.test(window.location.pathname)
 function App() {
-  const [data, setData] = useState<Snapshot>(),
+  const [dashboard, setDashboard] = useState<Dashboard>(),
     [screen, go] = useState(0),
     [repo, setRepo] = useState(''),
     [dark, setDark] = useState(localStorage.theme === 'dark'),
@@ -51,6 +52,8 @@ function App() {
     [working, work] = useState(false)
   const cursor = useRef<number | undefined>(undefined),
     request = useRef(0)
+  const data = dashboard?.data
+  const owner = dashboard?.mode === 'owner' ? dashboard.data : undefined
   const detail = (i: Issue) => select(key(i))
   function navigate(n: number, r = '') {
     go(n)
@@ -62,19 +65,24 @@ function App() {
   async function load() {
     const id = ++request.current
     try {
-      const s = await api<Snapshot>('state')
+      const next: Dashboard = ownerRoute
+        ? { mode: 'owner', data: await api<Snapshot>('state') }
+        : await api<Dashboard>('dashboard')
       if (id !== request.current) return
-      const latest = s.feed[0]?.id || 0
-      if (
-        s.settings.notify &&
-        cursor.current !== undefined &&
-        latest > cursor.current &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
-      )
-        new Notification('IssueRadar · ' + s.feed[0].kind, { body: s.feed[0].title })
-      cursor.current = latest
-      setData(s)
+      if (next.mode === 'owner') {
+        const s = next.data
+        const latest = s.feed[0]?.id || 0
+        if (
+          s.settings.notify &&
+          cursor.current !== undefined &&
+          latest > cursor.current &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        )
+          new Notification('IssueRadar · ' + s.feed[0].kind, { body: s.feed[0].title })
+        cursor.current = latest
+      }
+      setDashboard(next)
       error('')
     } catch (e) {
       if (id === request.current) error((e as Error).message)
@@ -83,11 +91,17 @@ function App() {
   useEffect(() => {
     load()
   }, [])
-  const busy = !!data?.repos.some((r) => ['queued', 'scanning'].includes(r.state))
+  const busy = !!owner?.repos.some((r) => ['queued', 'scanning'].includes(r.state))
+  const guest = dashboard?.mode === 'public'
   useEffect(() => {
-    const t = setInterval(() => load(), busy ? 2800 : 25000)
+    const t = setInterval(
+      () => {
+        if (document.visibilityState === 'visible') load()
+      },
+      busy ? 2800 : guest ? 60000 : 25000,
+    )
     return () => clearInterval(t)
-  }, [busy])
+  }, [busy, guest])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     localStorage.theme = dark ? 'dark' : 'light'
@@ -153,9 +167,11 @@ function App() {
       .map((x) => x.last)
       .sort()
       .at(-1),
-    watch = data.issues.filter((x) => x.saved).length + data.closed.length
-  const problem = repos.find((r) => r.error),
-    job = repos.find((r) => r.state === 'scanning') || repos.find((r) => r.state === 'queued')
+    watch = owner ? owner.issues.filter((x) => x.saved).length + owner.closed.length : 0
+  const problem = owner?.repos.find((r) => r.enabled && r.error),
+    job =
+      owner?.repos.find((r) => r.enabled && r.state === 'scanning') ||
+      owner?.repos.find((r) => r.enabled && r.state === 'queued')
   const navButton = (n: number) => {
     const [text, Icon] = nav[n]
     return (
@@ -170,26 +186,28 @@ function App() {
         <span className={n === 5 ? 'sr' : undefined}>{text}</span>
         {n === 1 && <span className="counter">{watch}</span>}
         {n === 2 &&
-          data.feed.length > 0 &&
-          Number(localStorage.lastReadEvent || localStorage.readfalse || 0) < data.feed[0].id &&
+          !!owner?.feed.length &&
+          Number(localStorage.lastReadEvent || localStorage.readfalse || 0) < owner.feed[0].id &&
           screen !== 2 && <span className="dot" />}
       </button>
     )
   }
-  if (screen === 2) localStorage.lastReadEvent = data.feed[0]?.id || 0
+  if (screen === 2 && owner) localStorage.lastReadEvent = owner.feed[0]?.id || 0
   return (
     <>
       {open && <div className="backdrop" onClick={() => setOpen(false)} />}
       <header className="mast">
         <div className="frame mastInner">
-          <button className="mobile icon" aria-label="Open navigation" onClick={() => setOpen(!open)}>
-            {open ? <X /> : <Bars />}
-          </button>
+          {owner && (
+            <button className="mobile icon" aria-label="Open navigation" onClick={() => setOpen(!open)}>
+              {open ? <X /> : <Bars />}
+            </button>
+          )}
           <button className="logo" onClick={() => navigate(0)}>
             <img src="/radar.svg" alt="" />
             IssueRadar
           </button>
-          <nav className={open ? 'open' : ''}>{[0, 1, 2, 3, 4].map(navButton)}</nav>
+          {owner && <nav className={open ? 'open' : ''}>{[0, 1, 2, 3, 4].map(navButton)}</nav>}
           <div className="utilities">
             <button
               className="icon"
@@ -201,7 +219,17 @@ function App() {
               {dark ? <Sun /> : <Moon />}
               <span className="sr">Dark mode</span>
             </button>
-            {navButton(5)}
+            {owner && navButton(5)}
+            {ownerRoute && (
+              <a className="outline" href="/">
+                Dashboard
+              </a>
+            )}
+            {guest && (
+              <a className="outline" href="/admin">
+                Owner sign-in
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -225,6 +253,8 @@ function App() {
                         · <b>{data.issues.filter((r) => r.recommended).length}</b> available
                       </span>
                     </>
+                  ) : guest ? (
+                    'Browse open-source contribution opportunities.'
                   ) : (
                     'Track open issues in your GitHub repositories.'
                   )}
@@ -232,14 +262,14 @@ function App() {
               )}
             </div>
             <div className="topActions">
-              {screen !== 5 && (
+              {screen === 0 && last && (
+                <span className="last" title={new Date(last).toLocaleString()}>
+                  <History />
+                  {busy ? 'Scanning…' : 'Last scan ' + fmt(last)}
+                </span>
+              )}
+              {owner && screen !== 5 && (
                 <>
-                  {screen === 0 && last && (
-                    <span className="last" title={new Date(last).toLocaleString()}>
-                      <History />
-                      {busy ? 'Scanning…' : 'Last scan ' + fmt(last)}
-                    </span>
-                  )}
                   {screen === 4 ? (
                     <button className="primary" onClick={() => setAdd(true)}>
                       <Plus />
@@ -298,17 +328,18 @@ function App() {
           {(screen === 0 || screen === 1) && (
             <Explorer
               key={screen}
-              {...{ data, repo, setRepo, detail, mark, gsoc, setGsoc }}
-              add={() => setAdd(true)}
+              {...{ data, repo, setRepo, detail, gsoc, setGsoc }}
+              mark={owner ? mark : undefined}
+              add={owner ? () => setAdd(true) : undefined}
               watch={screen === 1}
-              manage={() => navigate(4)}
-              feed={() => navigate(2)}
+              manage={owner ? () => navigate(4) : undefined}
+              feed={owner ? () => navigate(2) : undefined}
             />
           )}
-          {screen === 1 && data.closed.length > 0 && (
+          {screen === 1 && !!owner?.closed.length && (
             <section className="panel closed">
               <h2>Closed on GitHub</h2>
-              {data.closed.map((c) => (
+              {owner.closed.map((c) => (
                 <div className="row event" key={key(c)}>
                   <External href={link(c.repo, c.num)}>
                     {c.repo} #{c.num} · {c.title}
@@ -329,14 +360,23 @@ function App() {
               ))}
             </section>
           )}
-          {screen === 2 && <Feed {...{ data, detail }} />}
-          {screen === 3 && <Analytics data={data} />}
-          {screen === 4 && <Repositories data={data} send={send} open={(r) => navigate(0, r)} />}
-          {screen === 5 && <Preferences data={data} send={send} />}
+          {owner && screen === 2 && <Feed data={owner} detail={detail} />}
+          {owner && screen === 3 && <Analytics data={owner} />}
+          {owner && screen === 4 && <Repositories data={owner} send={send} open={(r) => navigate(0, r)} />}
+          {owner && screen === 5 && <Preferences data={owner} send={send} />}
         </div>
       </main>
-      {i && <Detail key={key(i)} i={i} data={data} close={() => select('')} mark={mark} />}
-      {add && <Add close={() => setAdd(false)} added={added} />}
+      {i && (
+        <Detail
+          key={key(i)}
+          i={i}
+          data={data}
+          owner={owner}
+          close={() => select('')}
+          mark={owner ? mark : undefined}
+        />
+      )}
+      {owner && add && <Add close={() => setAdd(false)} added={added} />}
       {toast && (
         <div role="status" className="toast">
           <Check />

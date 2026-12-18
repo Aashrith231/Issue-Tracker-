@@ -280,6 +280,12 @@ nav .active:after,
   margin-left: auto;
   gap: 10px;
 }
+.utilities a.outline {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  text-decoration: none;
+}
 .utilities button,
 .mobile.icon {
   width: 34px;

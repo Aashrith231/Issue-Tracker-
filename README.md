@@ -32,6 +32,7 @@ Copy `.env.example` to `.env` next to package.json and restart the server after 
 | DATA_DIR | SQLite directory, default `data`. Mount this directory on persistent storage when hosting. |
 | HOST, PORT | Default `127.0.0.1` and `4173`. Keep the service on loopback for local use. |
 | PUBLIC_HOST | Additional allowed hostname for an HTTPS reverse proxy, without a port. Preserve the original Host header. |
+| PUBLIC_DASHBOARD | Set to `1` on a production deployment with `APP_PASSWORD` set to let anyone browse the dashboard at `/`. Sign in at `/admin` to manage the workspace. Defaults to private. |
 | WEBHOOK_URL | Optional trusted HTTPS endpoint. After a live job, the server posts JSON containing repository, count and up to 50 recent change events. This shares issue metadata with that endpoint. |
 | ALLOW_CLONE | Set to `1` to show the per-issue shallow clone action. Requires Git and temporary disk space. |
 
@@ -40,6 +41,8 @@ The API returns booleans for credential availability. No browser token entry or 
 Each installation has one shared workspace. Anyone with its password can view and modify all tracked repositories and settings. Serve remote access through HTTPS because HTTP Basic sends credentials with requests. The production listener requires a password for non-loopback binds or a configured public hostname. The health endpoint is public. Development mode is loopback-only. The server validates Host and write origins, requires JSON mutations, restricts GitHub requests to fixed hosts, blocks redirects and validates source names. Repository content is rendered as text. If source inspection is enabled, a temporary bare clone is read without executing any project code or installing dependencies. Only enable it where network and disk usage are acceptable.
 
 ## Container deployment
+
+On Railway, set `PUBLIC_DASHBOARD=1` on the IssueRadar service and redeploy to publish the dashboard. Keep the existing password, public hostname and SQLite volume. Visitors can browse and filter scanned issues or follow links to GitHub. Only the owner can change repositories, run scans, save bookmarks or change settings. Review the enabled repositories in the owner workspace before publishing. Results reflect the most recent completed scans, and Railway Free may pause scans while the service sleeps.
 
 Use Docker Engine and Compose v2. Copy `.env.example` to `.env` and set `APP_PASSWORD` before starting. Generate a password locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set `GITHUB_TOKEN` for larger repositories. From this directory run
 

@@ -11,6 +11,7 @@ services:
       WEBHOOK_URL: ${WEBHOOK_URL:-}
       ALLOW_CLONE: ${ALLOW_CLONE:-0}
       PUBLIC_HOST: ${PUBLIC_HOST:-}
+      PUBLIC_DASHBOARD: ${PUBLIC_DASHBOARD:-0}
     volumes:
       - radar-data:/app/data
     security_opt:

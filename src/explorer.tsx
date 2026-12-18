@@ -22,7 +22,7 @@ import {
   MessageSquare,
   FileCode2,
 } from 'lucide-react'
-import { age, key, link, states, type Issue, type Snapshot, type Mark } from '../shared/model.js'
+import { age, key, link, states, type Issue, type BrowseSnapshot, type Mark } from '../shared/model.js'
 import { IssueTitle, Badges, Brand, Dialog, External, fmt, level, Score } from './ui.js'
 export type SelectIssue = (i: Issue) => void
 export type MarkIssue = (i: Issue, m: Partial<Mark>) => void
@@ -105,7 +105,7 @@ function FiltersModal({
   close,
   save,
 }: {
-  data: Snapshot
+  data: BrowseSnapshot
   initial: Filters
   close: () => void
   save: (v: Filters) => void
@@ -230,7 +230,7 @@ export function Actions({ i, mark }: { i: Issue; mark: MarkIssue }) {
     </div>
   )
 }
-function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark: MarkIssue; gsoc: boolean }) {
+function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark?: MarkIssue; gsoc: boolean }) {
   return (
     <article className="issue" onClick={() => detail(i)}>
       <div className="gauge">
@@ -286,7 +286,7 @@ function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark: 
               {i.comments}
             </span>
           </div>
-          <Actions i={i} mark={mark} />
+          {mark && <Actions i={i} mark={mark} />}
         </div>
       </div>
     </article>
@@ -305,15 +305,15 @@ export function Explorer({
   manage,
   feed,
 }: {
-  manage: () => void
-  feed: () => void
-  data: Snapshot
+  manage?: () => void
+  feed?: () => void
+  data: BrowseSnapshot
   watch: boolean
   detail: SelectIssue
-  mark: MarkIssue
+  mark?: MarkIssue
   repo: string
   setRepo: (s: string) => void
-  add: () => void
+  add?: () => void
   gsoc: boolean
   setGsoc: (b: boolean) => void
 }) {
@@ -407,7 +407,10 @@ export function Explorer({
             </h2>
           ) : (
             <div className="tabs">
-              {['Recommended', 'All issues', 'Investigating', 'Dismissed'].map((t, n) => (
+              {(mark
+                ? ['Recommended', 'All issues', 'Investigating', 'Dismissed']
+                : ['Recommended', 'All issues']
+              ).map((t, n) => (
                 <button
                   key={t}
                   className={tab === n ? 'selected' : ''}
@@ -508,33 +511,39 @@ export function Explorer({
             <FolderSearch />
             <h2>
               {!data.repos.length
-                ? 'Connect a repository'
+                ? add
+                  ? 'Connect a repository'
+                  : 'No issues published yet'
                 : watch
                   ? 'No matching bookmarks'
                   : 'No matching issues'}
             </h2>
             <p>
               {!data.repos.length
-                ? 'Add GitHub organizations or repositories to start your first scan.'
+                ? add
+                  ? 'Add GitHub organizations or repositories to start your first scan.'
+                  : 'Issues will appear after the first repository scan.'
                 : watch
                   ? 'Save an issue using the bookmark on its card.'
                   : 'Check your filters, scan status or the All issues tab.'}
             </p>
-            {!data.repos.length ? (
+            {!data.repos.length && add ? (
               <button className="primary" onClick={add}>
                 Add repositories
               </button>
             ) : (
-              <button
-                className="outline"
-                onClick={() => {
-                  apply(startFilters)
-                  setQ('')
-                  setTab(1)
-                }}
-              >
-                Reset view
-              </button>
+              !!data.repos.length && (
+                <button
+                  className="outline"
+                  onClick={() => {
+                    apply(startFilters)
+                    setQ('')
+                    setTab(1)
+                  }}
+                >
+                  Reset view
+                </button>
+              )
             )}
           </div>
         )}
@@ -570,9 +579,11 @@ export function Explorer({
           <section className="panel tracked">
             <div className="row">
               <h2>Tracked repositories</h2>
-              <button aria-label="Add repositories" title="Add repositories" className="icon" onClick={add}>
-                <Plus />
-              </button>
+              {add && (
+                <button aria-label="Add repositories" title="Add repositories" className="icon" onClick={add}>
+                  <Plus />
+                </button>
+              )}
             </div>
             <div className="sourceList">
               {repos.map((r) => (
@@ -591,15 +602,17 @@ export function Explorer({
                   <small>{data.issues.filter((i) => i.repo === r.id).length}</small>
                 </button>
               ))}
-              {!repos.length && (
+              {!repos.length && add && (
                 <button className="plain" onClick={add}>
                   Connect GitHub repositories
                 </button>
               )}
             </div>
-            <button className="more" onClick={manage}>
-              Manage repositories <ArrowRight />
-            </button>
+            {manage && (
+              <button className="more" onClick={manage}>
+                Manage repositories <ArrowRight />
+              </button>
+            )}
           </section>
           <section className="panel breakdown">
             <div className="row">
@@ -631,9 +644,11 @@ export function Explorer({
             ) : (
               <p>No active issues to display.</p>
             )}
-            <button className="more" onClick={feed}>
-              View activity feed <ArrowRight />
-            </button>
+            {feed && (
+              <button className="more" onClick={feed}>
+                View activity feed <ArrowRight />
+              </button>
+            )}
           </section>
         </aside>
       )}

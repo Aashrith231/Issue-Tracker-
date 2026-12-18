@@ -1,5 +1,57 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+
+test('public dashboard supports browsing and restricts owner access', async ({ browser, page, request }) => {
+  const url = 'http://127.0.0.1:4193'
+  await page.goto(url)
+  await expect(page.getByRole('heading', { name: 'Issue explorer' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Owner sign-in' })).toHaveAttribute('href', '/admin')
+  await expect(page.getByRole('button', { name: 'Scan now' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add to watchlist' })).toHaveCount(0)
+  await page.getByRole('searchbox').fill('hydration')
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.locator('article').getByRole('heading').click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('link', { name: 'View on GitHub' })).toBeVisible()
+  await drawer.getByRole('button', { name: 'Investigation' }).click()
+  await expect(drawer.getByRole('button', { name: /Inspect/ })).toHaveCount(0)
+
+  const publicData = await (await request.get(url + '/api/dashboard')).json()
+  expect(publicData.mode).toBe('public')
+  expect(Object.keys(publicData.data).sort()).toEqual(['issues', 'repos'])
+  expect(publicData.data.repos.some((repo: { id: string }) => repo.id === 'fixture/unscanned')).toBe(false)
+  expect(
+    publicData.data.issues.every(
+      (issue: { saved: boolean; stage: string }) => !issue.saved && issue.stage === 'none',
+    ),
+  ).toBe(true)
+  for (const path of ['/admin', '/api/state']) {
+    const response = await request.get(url + path)
+    expect(response.status()).toBe(401)
+    expect(response.headers()['www-authenticate']).toMatch(/^Basic /)
+  }
+  for (const action of ['discover', 'sources', 'repository', 'scan', 'mark', 'settings', 'inspect']) {
+    const response = await request.post(url + '/api/' + action, { data: {} })
+    expect(response.status()).toBe(401)
+  }
+  const auth = Buffer.from('issueradar:public-dashboard-test-password').toString('base64')
+  const headers = { Authorization: 'Basic ' + auth }
+  const ownerState = await request.get(url + '/api/state', { headers })
+  expect(ownerState.ok()).toBe(true)
+  expect((await ownerState.json()).issues.some((issue: { saved: boolean }) => issue.saved)).toBe(true)
+  const ownerBrowsing = await request.get(url + '/api/dashboard', { headers })
+  expect((await ownerBrowsing.json()).mode).toBe('public')
+  const ownerPage = await browser.newPage({
+    httpCredentials: { username: 'issueradar', password: 'public-dashboard-test-password', origin: url },
+  })
+  try {
+    await ownerPage.goto(url + '/admin')
+    await expect(ownerPage.getByRole('button', { name: 'Scan now' })).toBeVisible()
+    await expect(ownerPage.getByRole('navigation').getByRole('button', { name: /^Watchlist/ })).toBeVisible()
+  } finally {
+    await ownerPage.close()
+  }
+})
 async function home(page: Page) {
   await page.goto('http://127.0.0.1:4192/')
   await expect(page.getByRole('heading', { name: 'Issue explorer' })).toBeVisible()
