@@ -10,7 +10,7 @@ dialog {
 }
 dialog::backdrop,
 .backdrop {
-  background: #14172d50;
+  background: #132b2966;
   backdrop-filter: blur(3px);
 }
 body:has(dialog[open]) {
@@ -312,7 +312,7 @@ progress::-webkit-progress-value {
   transform: translateX(-50%);
   box-shadow: var(--shade);
   color: #fff;
-  background: #202136;
+  background: #142e29;
   z-index: 14;
   width: max-content;
   max-width: 90vw;
@@ -325,381 +325,33 @@ progress::-webkit-progress-value {
     transform: rotate(360deg);
   }
 }
-@media (max-width: 1370px) {
-  .extra span:first-child:not(:last-child) {
-    display: none;
-  }
-  .why {
-    padding-right: 45px;
-  }
-  .grid .why {
-    padding: 0;
-  }
-  .tabs {
-    gap: 20px;
-  }
-}
-@media (min-width: 1371px) {
-  .why {
-    padding-right: 220px;
-  }
-  .grid .why {
-    padding: 0;
-  }
-}
-@media (max-width: 1180px) {
-  :root {
-    --sidebar: 210px;
-  }
-  aside {
-    padding: 0 11px;
-  }
-  .content {
-    padding: 26px 24px 60px;
-  }
-  .stats {
-    gap: 12px;
-  }
-  .stat {
-    padding: 16px;
-    min-height: 108px;
-  }
-  .stat > div {
-    gap: 8px;
-    font-size: 13px;
-  }
-  .statIcon {
-    width: 30px;
-    height: 30px;
-  }
-  .stat strong {
-    font-size: 28px;
-  }
-  .spark {
-    height: 34px;
-  }
-  .tabs {
-    gap: 15px;
-  }
-  .tabs button,
-  .gsoc {
-    font-size: 12.5px;
-  }
-  .issue {
-    gap: 18px;
-    padding-left: 18px;
-  }
-  .source {
-    font-size: 13px;
-  }
-  .grid .issue {
-    display: block;
-  }
-  .grid .gauge {
-    float: left;
-    margin-right: 10px;
-  }
-  .grid h3 {
-    clear: both;
-    padding-top: 8px;
-  }
-}
-@media (max-width: 1000px) {
-  :root {
-    --sidebar: 0px;
-  }
-  .mobile {
-    display: inline-flex;
-  }
-  aside {
-    display: none;
-    width: 236px;
-    padding: 0 16px;
-  }
-  aside.open {
-    display: flex;
-  }
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9;
-  }
-  .heading {
-    gap: 10px;
-  }
-  .top {
-    margin-bottom: 20px;
-  }
-  .content {
-    padding: 22px;
-  }
-  .tabs {
-    gap: 18px;
-  }
-}
-@media (max-width: 780px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-bottom: 15px;
-  }
-  .stat {
-    min-height: 92px;
-    padding: 12px 16px;
-  }
-  .stat strong {
-    margin-top: 6px;
-    font-size: 25px;
-  }
-  .last,
-  .extra,
-  .views {
-    display: none;
-  }
-  .why {
-    padding: 0;
-  }
-  .tabBar {
-    align-items: flex-start;
-    flex-direction: column-reverse;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-  .tabs {
-    width: 100%;
-  }
-  .tabs button {
-    height: 41px;
-  }
-  .gsoc {
-    padding: 5px 0;
-  }
-  .toolbar {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .sort select {
-    width: 158px;
-  }
-  .content {
-    padding: 18px;
-  }
-  .columns,
-  .grid {
+
+@media (max-width: 740px) {
+  .columns {
     grid-template-columns: 1fr;
   }
-  .issue .meta {
-    padding-right: 60px;
-    flex-wrap: wrap;
+  .panel,
+  .pad {
+    padding: 17px;
   }
-  .issue h3 {
-    margin-right: 0;
+  .drawer .tabs {
+    gap: 18px;
   }
-  .issue .invest {
-    display: none;
-  }
-  .heading h1 {
-    font-size: 23px;
-  }
-  .liveSource {
-    font-size: 10px;
-  }
-  .grid .issue {
-    display: flex;
-  }
-  .grid .gauge {
-    float: none;
-    margin: 0;
-  }
-  .grid h3 {
-    padding-top: 0;
-  }
-  .pad,
-  .panel {
-    padding: 18px;
-  }
-  .topActions {
-    gap: 6px;
-  }
-  .scan > button {
-    padding: 0 10px;
-  }
-  .scan .trigger {
-    width: 28px;
-  }
-}
-@media (max-width: 580px) {
-  .content {
-    padding: 16px 13px 46px;
-  }
-  .heading {
-    gap: 5px;
-  }
-  .heading h1 {
-    font-size: 21px;
-  }
-  .top {
-    gap: 4px;
-    margin-bottom: 18px;
-    align-items: center;
-  }
-  .top .liveSource {
-    position: absolute;
-    top: 50px;
-    left: 49px;
-    font-size: 10px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    color: var(--muted);
-  }
-  .scan > button,
-  .scan .trigger,
-  .top .primary {
-    height: 35px;
+  .drawer .row {
     font-size: 12px;
-  }
-  .scan > button {
-    gap: 6px;
-    padding: 0 9px;
-  }
-  .scan > button svg {
-    width: 14px;
-  }
-  .scan .menu:before {
-    height: 15px;
-  }
-  .top .primary {
-    font-size: 11px;
-    padding: 0 9px;
-  }
-  .stats {
-    gap: 9px;
-    margin-top: 23px;
-  }
-  .stat {
-    padding: 11px 12px;
-    min-height: 87px;
-  }
-  .stat > div {
-    font-size: 12px;
-    gap: 7px;
-  }
-  .statIcon {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-  }
-  .statIcon svg {
-    width: 16px;
-  }
-  .spark {
-    bottom: 8px;
-    height: 31px;
-    width: 46%;
-  }
-  .toolbar .search {
-    flex-basis: 100%;
-    height: 39px;
-  }
-  .toolbar .sort {
-    flex: 1;
-  }
-  .toolbar select {
-    width: 100%;
-  }
-  .tabs {
-    gap: 17px;
-  }
-  .tabBar {
-    position: relative;
-    margin-top: 12px;
-  }
-  .tabBar h2 {
-    padding: 10px 0;
-  }
-  .gsoc {
-    font-size: 12px;
-  }
-  .issue,
-  .grid .issue {
-    padding: 15px 14px;
-    gap: 11px;
-    align-items: flex-start;
-  }
-  .gauge .score,
-  .detailTitle .score {
-    width: 44px;
-    height: 44px;
-  }
-  .score b {
-    font-size: 16px;
-  }
-  .gauge small {
-    display: none;
-  }
-  .issue .meta {
-    font-size: 11px;
-    gap: 5px;
-    padding-right: 48px;
-  }
-  .meta i,
-  .issue .time {
-    display: none;
-  }
-  .issue h3 {
-    font-size: 15.5px;
-    margin: 6px 0 12px;
-  }
-  .issue > .actions {
-    right: 6px;
-    top: 8px;
-    gap: 0;
-  }
-  .issue .actions .icon,
-  .issue .actions .trigger {
-    width: 25px;
-  }
-  .issue .actions svg {
-    width: 16px;
-  }
-  .issue .badges,
-  .issue .why {
-    margin-left: -55px;
-  }
-  .badges {
-    gap: 5px;
-  }
-  .tag {
-    font-size: 10.8px;
-    padding: 4px 6px;
-    gap: 4px;
-  }
-  .why {
-    font-size: 12px;
-    align-items: flex-start;
-  }
-  .why svg {
-    margin-top: 2px;
-  }
-  .issues {
-    gap: 11px;
   }
   .detailTitle {
-    gap: 8px;
     align-items: start;
+    gap: 9px;
   }
   .detailTitle h2 {
     font-size: 16px;
   }
   .detailTitle .meta {
-    font-size: 11px;
     flex-wrap: wrap;
   }
-  .drawer .row {
-    font-size: 12px;
-  }
-  .pad {
-    padding: 16px;
+  .detailTitle .actions {
+    display: grid;
   }
   .fields {
     gap: 12px;
@@ -707,35 +359,23 @@ progress::-webkit-progress-value {
   .fields select {
     font-size: 12px;
   }
-  .workspace {
-    padding-bottom: 14px;
-  }
-  .logo {
-    margin: 18px 8px 20px;
-  }
-  .repository .row {
-    gap: 8px;
-  }
   .repoLink {
     font-size: 14px;
-  }
-  .row {
-    gap: 8px;
-  }
-  .panel {
-    padding: 15px;
   }
   .weight,
   .bar {
     font-size: 12px;
   }
-  .tabs button {
-    flex-shrink: 0;
+  .row {
+    gap: 9px;
+  }
+  .toast {
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
-    animation: none !important;
     transition: none !important;
+    animation: none !important;
   }
 }

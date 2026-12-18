@@ -2,15 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Activity,
-  ArrowRight,
+  History,
   BarChart3,
   Bookmark,
   Check,
   ChevronDown,
-  CircleCheck,
   Compass,
   FolderGit2,
-  Layers,
   Menu as Bars,
   Moon,
   Plus,
@@ -18,17 +16,16 @@ import {
   Settings,
   Sun,
   X,
-  Zap,
-  Radio,
   ArrowUpRight,
   TriangleAlert,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
 import './layout.css'
-import { key, link, totals, type Issue, type Mark, type Snapshot } from '../shared/model.js'
-import { api, Brand, External, fmt, Spark } from './ui.js'
+import { key, link, type Issue, type Mark, type Snapshot } from '../shared/model.js'
+import { api, External, fmt } from './ui.js'
 import { Explorer, Menu } from './explorer.js'
+import { Landscape } from './landscape.js'
 import { Detail } from './detail.js'
 import { Add, Analytics, Feed, Preferences, Repositories, type Send } from './views.js'
 
@@ -40,40 +37,6 @@ const nav = [
   ['Repositories', FolderGit2],
   ['Settings', Settings],
 ] as const
-const stats = [
-  ['Issues scanned', Layers, 'purple'],
-  ['Available', CircleCheck, 'green'],
-  ['High potential', Zap, 'amber'],
-  ['Watchlist', Bookmark, 'blue'],
-] as const
-function Stats({ data }: { data: Snapshot }) {
-  const counts = totals(data.issues)
-  counts[3] += data.closed.length
-  return (
-    <div className="stats">
-      {stats.map(([title, Icon, color], n) => (
-        <section
-          className={'stat ' + color}
-          key={title}
-          title={
-            n === 2
-              ? 'Available issues scoring at least 80'
-              : 'Current ' + title.toLowerCase() + ' · trend across saved snapshots'
-          }
-        >
-          <div>
-            <span className="statIcon">
-              <Icon />
-            </span>
-            {title}
-          </div>
-          <strong>{counts[n]}</strong>
-          <Spark index={n} values={[...data.history.slice(-15), counts].map((a) => a[n])} />
-        </section>
-      ))}
-    </div>
-  )
-}
 function App() {
   const [data, setData] = useState<Snapshot>(),
     [screen, go] = useState(0),
@@ -198,11 +161,13 @@ function App() {
     return (
       <button
         key={n}
-        className={'nav ' + (screen === n && !repo ? 'active' : '')}
+        title={text}
+        aria-current={screen === n ? 'page' : undefined}
+        className={'nav ' + (screen === n ? 'active' : '')}
         onClick={() => navigate(n)}
       >
         <Icon />
-        {text}
+        <span className={n === 5 ? 'sr' : undefined}>{text}</span>
         {n === 1 && <span className="counter">{watch}</span>}
         {n === 2 &&
           data.feed.length > 0 &&
@@ -215,81 +180,66 @@ function App() {
   return (
     <>
       {open && <div className="backdrop" onClick={() => setOpen(false)} />}
-      <aside className={open ? 'open' : ''}>
-        <button className="logo" onClick={() => navigate(0)}>
-          <img src="/radar.svg" alt="" />
-          IssueRadar
-        </button>
-        <nav>{[0, 1, 2, 3, 4].map(navButton)}</nav>
-        <div className="sources">
-          <div className="sideHeading">
-            Repositories
+      <header className="mast">
+        <div className="frame mastInner">
+          <button className="mobile icon" aria-label="Open navigation" onClick={() => setOpen(!open)}>
+            {open ? <X /> : <Bars />}
+          </button>
+          <button className="logo" onClick={() => navigate(0)}>
+            <img src="/radar.svg" alt="" />
+            IssueRadar
+          </button>
+          <nav className={open ? 'open' : ''}>{[0, 1, 2, 3, 4].map(navButton)}</nav>
+          <div className="utilities">
             <button
-              aria-label="Add repositories"
-              title="Add repositories"
               className="icon"
-              onClick={() => setAdd(true)}
+              aria-label="Dark mode"
+              title={dark ? 'Light mode' : 'Dark mode'}
+              aria-pressed={dark}
+              onClick={() => setDark(!dark)}
             >
-              <Plus />
+              {dark ? <Sun /> : <Moon />}
+              <span className="sr">Dark mode</span>
             </button>
-          </div>
-          <div className="sourceList">
-            {repos.map((r) => (
-              <button
-                key={r.id}
-                className={'nav source ' + (repo === r.id ? 'active' : '')}
-                onClick={() => navigate(0, repo === r.id ? '' : r.id)}
-              >
-                <Brand repo={r.id} size={18} />
-                <span title={r.id}>{r.id.split('/')[1]}</span>
-                <small>{data.issues.filter((i) => i.repo === r.id).length}</small>
-              </button>
-            ))}
-            {!repos.length && (
-              <button className="plain" onClick={() => setAdd(true)}>
-                Add a repository
-              </button>
-            )}
+            {navButton(5)}
           </div>
         </div>
-        <div className="sideBottom">
-          <button className="nav" onClick={() => setDark(!dark)}>
-            {dark ? <Sun /> : <Moon />}Dark mode
-            <span className={'toggle ' + (dark ? 'on' : '')} />
-          </button>
-          {navButton(5)}
-          <button className="workspace" onClick={() => navigate(4)}>
-            <div className="wsIcon">
-              <Radio />
-            </div>
-            <span>
-              GitHub tracking
-              <small>
-                {repos.length} active {repos.length === 1 ? 'repository' : 'repositories'}
-              </small>
-            </span>
-            <ArrowRight />
-          </button>
-        </div>
-      </aside>
-      <main>
+      </header>
+      <main className="frame">
         <div className="content">
-          <header className="top">
+          <header className={screen === 0 ? 'top panorama' : 'top'}>
+            {screen === 0 && (
+              <div className="scene">
+                <Landscape />
+              </div>
+            )}
             <div className="heading">
-              <button className="mobile icon" aria-label="Open navigation" onClick={() => setOpen(true)}>
-                <Bars />
-              </button>
               <h1>{nav[screen][0]}</h1>
-              <span className="liveSource" title="Public GitHub issues from your latest scan">
-                GitHub
-              </span>
+              {screen === 0 && (
+                <p className="summary">
+                  {repos.length ? (
+                    <>
+                      <b>{data.issues.length}</b> open {data.issues.length === 1 ? 'issue' : 'issues'} across{' '}
+                      <b>{repos.length}</b> {repos.length === 1 ? 'repository' : 'repositories'}{' '}
+                      <span className="summaryAvailable">
+                        · <b>{data.issues.filter((r) => r.recommended).length}</b> available
+                      </span>
+                    </>
+                  ) : (
+                    'Track open issues in your GitHub repositories.'
+                  )}
+                </p>
+              )}
             </div>
             <div className="topActions">
               {screen !== 5 && (
                 <>
-                  <span className="last">
-                    {busy ? 'Scanning…' : last ? 'Last scan ' + fmt(last) : 'No scans yet'}
-                  </span>
+                  {screen === 0 && last && (
+                    <span className="last" title={new Date(last).toLocaleString()}>
+                      <History />
+                      {busy ? 'Scanning…' : 'Last scan ' + fmt(last)}
+                    </span>
+                  )}
                   {screen === 4 ? (
                     <button className="primary" onClick={() => setAdd(true)}>
                       <Plus />
@@ -344,13 +294,15 @@ function App() {
               {job.id} · {job.progress || 'Scan queued'}
             </div>
           )}
-          {screen === 0 && <Stats data={data} />}
+
           {(screen === 0 || screen === 1) && (
             <Explorer
               key={screen}
               {...{ data, repo, setRepo, detail, mark, gsoc, setGsoc }}
               add={() => setAdd(true)}
               watch={screen === 1}
+              manage={() => navigate(4)}
+              feed={() => navigate(2)}
             />
           )}
           {screen === 1 && data.closed.length > 0 && (

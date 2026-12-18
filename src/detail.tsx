@@ -1,3 +1,4 @@
+import { IssueTitle } from './ui.js'
 import { useState } from 'react'
 import {
   AlertTriangle,
@@ -85,7 +86,9 @@ export function Detail({
               <Brand repo={i.repo} />
               {i.repo} #{i.num}
             </div>
-            <h2>{i.title}</h2>
+            <h2>
+              <IssueTitle title={i.title} />
+            </h2>
           </div>
           <Actions i={i} mark={mark} />
         </div>

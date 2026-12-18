@@ -14,7 +14,7 @@ import {
   MessageCircleQuestion,
   Activity,
   CircleCheck,
-  BarChart3,
+  PackageOpen,
 } from 'lucide-react'
 import { age, type Issue, type Status } from '../shared/model.js'
 export const fmt = (at: string) => {
@@ -35,6 +35,12 @@ export const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 export function Brand({ repo, size = 20 }: { repo: string; size?: number }) {
   const [owner, name] = repo.split('/')
   const style = { width: size, height: size, flexShrink: 0 }
+  if (owner === 'pallets')
+    return (
+      <span className="pallets" style={style}>
+        <PackageOpen />
+      </span>
+    )
   if (owner === 'facebook')
     return (
       <svg style={style} viewBox="-12 -12 24 24" fill="none" stroke="#09bce5" strokeWidth="1.3">
@@ -87,6 +93,13 @@ export function Brand({ repo, size = 20 }: { repo: string; size?: number }) {
     <span className="avatar" style={style}>
       {owner.charAt(0).toUpperCase()}
     </span>
+  )
+}
+export function IssueTitle({ title }: { title: string }) {
+  return (
+    <>
+      {title.split(/(`[^`]+`)/g).map((part, n) => (n % 2 ? <code key={n}>{part.slice(1, -1)}</code> : part))}
+    </>
   )
 }
 export function Score({ value }: { value: number }) {
@@ -206,47 +219,6 @@ export function Dialog({
         {children}
       </section>
     </dialog>
-  )
-}
-export function Spark({ values, index }: { values: number[]; index: number }) {
-  if (values.length < 2) return <BarChart3 className="muted" />
-  const max = Math.max(...values),
-    min = Math.min(...values)
-  const points = values.map((v, n) => [
-    (n * 110) / (values.length - 1),
-    32 - ((v - min) * 26) / Math.max(max - min, 1),
-  ])
-  let path = 'M' + points[0].join(' ')
-  points.slice(1).forEach(([x, y], j) => {
-    const [px, py] = points[j],
-      dx = (x - px) * 0.45
-    path += ' C' + (px + dx) + ' ' + py + ' ' + (x - dx) + ' ' + y + ' ' + x + ' ' + y
-  })
-  const id = 'spark-' + index
-  return (
-    <svg
-      className="spark"
-      viewBox="0 0 112 42"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={'Recent snapshots: ' + values.join(', ')}
-    >
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".23" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={path + ' L110 42 L0 42Z'} fill={'url(#' + id + ')'} />
-      <path
-        d={path}
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        fill="none"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
   )
 }
 export async function api<T>(path: string, data?: unknown): Promise<T> {

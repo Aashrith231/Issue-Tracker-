@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowDownWideNarrow,
+  ArrowRight,
+  Plus,
   Bookmark,
   ChevronDown,
   ChevronLeft,
@@ -14,7 +16,6 @@ import {
   List,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Undo2,
   X,
   Download,
@@ -22,7 +23,7 @@ import {
   FileCode2,
 } from 'lucide-react'
 import { age, key, link, states, type Issue, type Snapshot, type Mark } from '../shared/model.js'
-import { Badges, Brand, Dialog, External, fmt, level, Score } from './ui.js'
+import { IssueTitle, Badges, Brand, Dialog, External, fmt, level, Score } from './ui.js'
 export type SelectIssue = (i: Issue) => void
 export type MarkIssue = (i: Issue, m: Partial<Mark>) => void
 export function Menu({
@@ -234,13 +235,15 @@ function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark: 
     <article className="issue" onClick={() => detail(i)}>
       <div className="gauge">
         <Score value={i.score} />
-        <small>SCORE</small>
+        <small>Score</small>
       </div>
       <div className="issueBody">
         <div className="meta">
           <Brand repo={i.repo} size={18} />
           <span className="repoName">{i.repo}</span>
-          <span>#{i.num}</span>
+          <External href={link(i.repo, i.num)} className="out">
+            <span className="sr">View on GitHub </span>#{i.num}
+          </External>
           <i />
           <span className="time">
             <Clock3 />
@@ -260,34 +263,32 @@ function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark: 
               detail(i)
             }}
           >
-            {i.title}
+            <IssueTitle title={i.title} />
           </button>
-          <External href={link(i.repo, i.num)} className="out">
-            <span className="sr">View on GitHub</span>
-          </External>
         </h3>
-        <Badges i={i} />
         <div className="why">
-          <Sparkles />
           {gsoc
             ? (i.substantial ? 'Substantial' : 'Introductory') + ' · ' + (i.gsoc.join(' · ') || i.summary)
             : i.summary}
         </div>
-        <div className="extra">
-          {i.files.length > 0 && (
-            <span title={i.files.join('\n')}>
-              <FileCode2 />
-              {i.files[0].split('/').at(-1)}
-              {i.files.length > 1 ? ' +' + (i.files.length - 1) : ''}
+        <div className="issueFooter">
+          <Badges i={i} />
+          <div className="extra">
+            {i.files.length > 0 && (
+              <span title={i.files.join('\n')}>
+                <FileCode2 />
+                {i.files[0].split('/').at(-1)}
+                {i.files.length > 1 ? ' +' + (i.files.length - 1) : ''}
+              </span>
+            )}
+            <span>
+              <MessageSquare />
+              {i.comments}
             </span>
-          )}
-          <span>
-            <MessageSquare />
-            {i.comments}
-          </span>
+          </div>
+          <Actions i={i} mark={mark} />
         </div>
       </div>
-      <Actions i={i} mark={mark} />
     </article>
   )
 }
@@ -301,7 +302,11 @@ export function Explorer({
   add,
   gsoc,
   setGsoc,
+  manage,
+  feed,
 }: {
+  manage: () => void
+  feed: () => void
   data: Snapshot
   watch: boolean
   detail: SelectIssue
@@ -381,171 +386,257 @@ export function Explorer({
     setPage(0)
     if (v.status && v.status !== 'Available' && tab === 0) setTab(1)
   }
+  const repos = data.repos.filter((r) => r.enabled)
+  const visibleIssues = data.issues.filter((i) => i.stage !== 'dismissed' && (!repo || i.repo === repo))
+  const distribution = states
+    .map((status) => ({ status, count: visibleIssues.filter((i) => i.status === status).length }))
+    .filter((group) => group.count > 0)
+  function showStatus(status: string) {
+    setQ('')
+    setTab(1)
+    apply({ ...startFilters, repo, status: status === f.status ? '' : status })
+    if (window.innerWidth <= 1100) document.querySelector('.results')?.scrollIntoView({ block: 'start' })
+  }
   return (
-    <>
-      <div className="tabBar">
-        {watch ? (
-          <h2>
-            Saved issues <span className="counter">{rows.length}</span>
-          </h2>
-        ) : (
-          <div className="tabs">
-            {['Recommended', 'All issues', 'Investigating', 'Dismissed'].map((t, n) => (
-              <button
-                key={t}
-                className={tab === n ? 'selected' : ''}
-                onClick={() => {
-                  setTab(n)
-                  setPage(0)
-                }}
-              >
-                {t}
-                {(n < 2 || groups[n].length > 0) && <span className="counter">{groups[n].length}</span>}
-              </button>
-            ))}
+    <div className={watch ? 'savedList' : 'workspace'}>
+      <section className="results">
+        <div className="tabBar">
+          {watch ? (
+            <h2>
+              Saved issues <span className="counter">{rows.length}</span>
+            </h2>
+          ) : (
+            <div className="tabs">
+              {['Recommended', 'All issues', 'Investigating', 'Dismissed'].map((t, n) => (
+                <button
+                  key={t}
+                  className={tab === n ? 'selected' : ''}
+                  onClick={() => {
+                    setTab(n)
+                    if (n === 0 && f.status && f.status !== 'Available') apply({ ...f, repo, status: '' })
+                    setPage(0)
+                  }}
+                >
+                  {t}
+                  {(n < 2 || groups[n].length > 0) && <span className="counter">{groups[n].length}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="gsoc" aria-pressed={gsoc} onClick={() => setGsoc(!gsoc)}>
+            <GraduationCap />
+            GSoC mode
+            <span className={'toggle ' + (gsoc ? 'on' : '')} />
+          </button>
+        </div>
+        {gsoc && (
+          <div className="notice">
+            <GraduationCap />
+            GSoC mode favors substantial work, architecture and public project mentions when sorting by score.
+            Scores stay unchanged.
           </div>
         )}
-        <button className="gsoc" aria-pressed={gsoc} onClick={() => setGsoc(!gsoc)}>
-          <GraduationCap />
-          GSoC mode
-          <span className={'toggle ' + (gsoc ? 'on' : '')} />
-        </button>
-      </div>
-      {gsoc && (
-        <div className="notice">
-          <GraduationCap />
-          GSoC mode favors substantial work, architecture and public project mentions when sorting by score.
-          Scores stay unchanged.
-        </div>
-      )}
-      <div className="toolbar">
-        <div className="search">
-          <Search />
-          <input
-            ref={input}
-            type="search"
-            placeholder="Search issues, repositories, labels..."
-            aria-label="Search issues"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setPage(0)
-            }}
-          />
-          {!q && <kbd>/</kbd>}
-        </div>
-        <button className={'outline ' + (active.length ? 'selected' : '')} onClick={() => setModal(true)}>
-          <SlidersHorizontal />
-          Filters{active.length > 0 && <span className="counter">{active.length}</span>}
-        </button>
-        <div className="sort">
-          <ArrowDownWideNarrow />
-          <select
-            aria-label="Sort issues"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value)
-              setPage(0)
-            }}
-          >
-            {['Highest score', 'Last activity', 'Newest first', 'Lowest competition'].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <ChevronDown />
-        </div>
-        <div className="views">
-          <button aria-label="List view" aria-pressed={!grid} onClick={() => setGrid(false)}>
-            <List />
+        <div className="toolbar">
+          <div className="search">
+            <Search />
+            <input
+              ref={input}
+              type="search"
+              placeholder="Search issues, repositories, labels…"
+              aria-label="Search issues"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value)
+                setPage(0)
+              }}
+            />
+            {!q && <kbd>/</kbd>}
+          </div>
+          <button className={'outline ' + (active.length ? 'selected' : '')} onClick={() => setModal(true)}>
+            <SlidersHorizontal />
+            Filters{active.length > 0 && <span className="counter">{active.length}</span>}
           </button>
-          <button aria-label="Grid view" aria-pressed={grid} onClick={() => setGrid(true)}>
-            <LayoutGrid />
-          </button>
-        </div>
-        <Menu label="Export results" trigger={<Download />}>
-          <button onClick={() => saveExport(rows, false)}>Export CSV</button>
-          <button onClick={() => saveExport(rows, true)}>Export JSON</button>
-        </Menu>
-      </div>
-      {active.length > 0 && (
-        <div className="chips">
-          {active.map((k) => (
-            <button className="tag purple" key={k} onClick={() => apply({ ...f, [k]: '' })}>
-              {captions[k]} · {f[k]}
-              <X />
-            </button>
-          ))}
-          <button className="plain" onClick={() => apply(startFilters)}>
-            Clear filters
-          </button>
-        </div>
-      )}
-      <div className={'issues ' + (grid ? 'grid' : '')}>
-        {rows.slice(current * per, current * per + per).map((i) => (
-          <Card i={i} mark={mark} detail={detail} gsoc={gsoc} key={key(i)} />
-        ))}
-      </div>
-      {!rows.length && (
-        <div className="empty">
-          <FolderSearch />
-          <h2>
-            {!data.repos.length
-              ? 'Connect a repository'
-              : watch
-                ? 'No matching bookmarks'
-                : 'No matching issues'}
-          </h2>
-          <p>
-            {!data.repos.length
-              ? 'Add GitHub organizations or repositories to start your first scan.'
-              : watch
-                ? 'Save an issue using the bookmark on its card.'
-                : 'Check your filters, scan status or the All issues tab.'}
-          </p>
-          {!data.repos.length ? (
-            <button className="primary" onClick={add}>
-              Add repositories
-            </button>
-          ) : (
-            <button
-              className="outline"
-              onClick={() => {
-                apply(startFilters)
-                setQ('')
-                setTab(1)
+          <div className="sort">
+            <ArrowDownWideNarrow />
+            <select
+              aria-label="Sort issues"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value)
+                setPage(0)
               }}
             >
-              Reset view
+              {['Highest score', 'Last activity', 'Newest first', 'Lowest competition'].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </div>
+          <div className="views">
+            <button aria-label="List view" aria-pressed={!grid} onClick={() => setGrid(false)}>
+              <List />
             </button>
-          )}
+            <button aria-label="Grid view" aria-pressed={grid} onClick={() => setGrid(true)}>
+              <LayoutGrid />
+            </button>
+          </div>
+          <Menu label="Export results" trigger={<Download />}>
+            <button onClick={() => saveExport(rows, false)}>Export CSV</button>
+            <button onClick={() => saveExport(rows, true)}>Export JSON</button>
+          </Menu>
         </div>
-      )}
-      {last > 0 && (
-        <div className="pager">
-          <button
-            disabled={!current}
-            onClick={() => {
-              setPage(current - 1)
-              window.scrollTo(0, 0)
-            }}
-          >
-            <ChevronLeft />
-            Previous
-          </button>
-          Page {current + 1} of {last + 1}
-          <button
-            disabled={current >= last}
-            onClick={() => {
-              setPage(current + 1)
-              window.scrollTo(0, 0)
-            }}
-          >
-            Next
-            <ChevronRight />
-          </button>
+        {active.length > 0 && (
+          <div className="chips">
+            {active.map((k) => (
+              <button className="tag purple" key={k} onClick={() => apply({ ...f, [k]: '' })}>
+                {captions[k]} · {f[k]}
+                <X />
+              </button>
+            ))}
+            <button className="plain" onClick={() => apply(startFilters)}>
+              Clear filters
+            </button>
+          </div>
+        )}
+        <div className={'issues ' + (grid ? 'grid' : '')}>
+          {rows.slice(current * per, current * per + per).map((i) => (
+            <Card i={i} mark={mark} detail={detail} gsoc={gsoc} key={key(i)} />
+          ))}
         </div>
+        {!rows.length && (
+          <div className="empty">
+            <FolderSearch />
+            <h2>
+              {!data.repos.length
+                ? 'Connect a repository'
+                : watch
+                  ? 'No matching bookmarks'
+                  : 'No matching issues'}
+            </h2>
+            <p>
+              {!data.repos.length
+                ? 'Add GitHub organizations or repositories to start your first scan.'
+                : watch
+                  ? 'Save an issue using the bookmark on its card.'
+                  : 'Check your filters, scan status or the All issues tab.'}
+            </p>
+            {!data.repos.length ? (
+              <button className="primary" onClick={add}>
+                Add repositories
+              </button>
+            ) : (
+              <button
+                className="outline"
+                onClick={() => {
+                  apply(startFilters)
+                  setQ('')
+                  setTab(1)
+                }}
+              >
+                Reset view
+              </button>
+            )}
+          </div>
+        )}
+        {last > 0 && (
+          <div className="pager">
+            <button
+              disabled={!current}
+              onClick={() => {
+                setPage(current - 1)
+                window.scrollTo(0, 0)
+              }}
+            >
+              <ChevronLeft />
+              Previous
+            </button>
+            Page {current + 1} of {last + 1}
+            <button
+              disabled={current >= last}
+              onClick={() => {
+                setPage(current + 1)
+                window.scrollTo(0, 0)
+              }}
+            >
+              Next
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+        {modal && <FiltersModal initial={f} data={data} close={() => setModal(false)} save={apply} />}
+      </section>
+      {!watch && (
+        <aside className="rail">
+          <section className="panel tracked">
+            <div className="row">
+              <h2>Tracked repositories</h2>
+              <button aria-label="Add repositories" title="Add repositories" className="icon" onClick={add}>
+                <Plus />
+              </button>
+            </div>
+            <div className="sourceList">
+              {repos.map((r) => (
+                <button
+                  key={r.id}
+                  aria-pressed={repo === r.id}
+                  className="source"
+                  onClick={() => {
+                    apply({ ...startFilters, repo: repo === r.id ? '' : r.id })
+                    setQ('')
+                    setTab(0)
+                  }}
+                >
+                  <Brand repo={r.id} size={23} />
+                  <span title={r.id}>{r.id}</span>
+                  <small>{data.issues.filter((i) => i.repo === r.id).length}</small>
+                </button>
+              ))}
+              {!repos.length && (
+                <button className="plain" onClick={add}>
+                  Connect GitHub repositories
+                </button>
+              )}
+            </div>
+            <button className="more" onClick={manage}>
+              Manage repositories <ArrowRight />
+            </button>
+          </section>
+          <section className="panel breakdown">
+            <div className="row">
+              <h2>Issue breakdown</h2>
+              <small>{visibleIssues.length} total</small>
+            </div>
+            {visibleIssues.length > 0 ? (
+              <>
+                <div className="segments" aria-hidden="true">
+                  {distribution.map(({ status, count }) => (
+                    <span key={status} data-status={status} style={{ flex: count }} />
+                  ))}
+                </div>
+                <div className="legend">
+                  {distribution.map(({ status, count }) => (
+                    <button
+                      key={status}
+                      aria-pressed={status === f.status}
+                      data-status={status}
+                      onClick={() => showStatus(status)}
+                    >
+                      <i />
+                      {status}
+                      <b>{count}</b>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p>No active issues to display.</p>
+            )}
+            <button className="more" onClick={feed}>
+              View activity feed <ArrowRight />
+            </button>
+          </section>
+        </aside>
       )}
-      {modal && <FiltersModal initial={f} data={data} close={() => setModal(false)} save={apply} />}
-    </>
+    </div>
   )
 }
