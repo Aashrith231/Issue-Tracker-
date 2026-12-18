@@ -68,7 +68,7 @@ export function Detail({
     setBusy(true)
     error('')
     try {
-      set(await api<Inspection>('inspect', false, { repo: i.repo, num: i.num, local }))
+      set(await api<Inspection>('inspect', { repo: i.repo, num: i.num, local }))
     } catch (e) {
       error(String(e))
     } finally {
@@ -76,7 +76,7 @@ export function Detail({
     }
   }
   return (
-    <Dialog drawer title={data.demo ? 'Issue details · Sample data' : 'Issue details'} close={close}>
+    <Dialog drawer title="Issue details" close={close}>
       <div className="pad">
         <div className="detailTitle">
           <Score value={i.score} />
@@ -94,9 +94,7 @@ export function Detail({
           <span>
             {i.type} · {i.language} · Updated {fmt(i.updated)}
           </span>
-          <External href={link(i.repo, data.demo ? undefined : i.num)}>
-            {data.demo ? 'Example repository' : 'View on GitHub'}
-          </External>
+          <External href={link(i.repo, i.num)}>View on GitHub</External>
         </div>
         <div className="tabs">
           {['Evidence', 'Score', 'Investigation', 'Guidelines'].map((s, n) => (
@@ -207,38 +205,32 @@ export function Detail({
             {i.files.map((f) => (
               <div className="guide" key={f}>
                 <FileCode2 />
-                {data.demo ? (
-                  f
-                ) : (
-                  <External
-                    href={
-                      link(i.repo) +
-                      '/blob/' +
-                      encodeURIComponent(r.branch) +
-                      '/' +
-                      f.split('/').map(encodeURIComponent).join('/')
-                    }
-                  >
-                    {f}
-                  </External>
-                )}
+                <External
+                  href={
+                    link(i.repo) +
+                    '/blob/' +
+                    encodeURIComponent(r.branch) +
+                    '/' +
+                    f.split('/').map(encodeURIComponent).join('/')
+                  }
+                >
+                  {f}
+                </External>
               </div>
             ))}
             {!i.files.length && <p>No matching paths found.</p>}
-            {!data.demo && (
-              <div className="row wrap">
-                <button disabled={busy} className="outline" onClick={() => inspect(false)}>
-                  <Search />
-                  {busy ? 'Inspecting…' : 'Inspect source'}
+            <div className="row wrap">
+              <button disabled={busy} className="outline" onClick={() => inspect(false)}>
+                <Search />
+                {busy ? 'Inspecting…' : 'Inspect source'}
+              </button>
+              {data.clone && (
+                <button className="outline" disabled={busy} onClick={() => inspect(true)}>
+                  <Code2 />
+                  Inspect shallow clone
                 </button>
-                {data.clone && (
-                  <button className="outline" disabled={busy} onClick={() => inspect(true)}>
-                    <Code2 />
-                    Inspect shallow clone
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
             {err && <p className="warn">{err}</p>}
             {result && (
               <>

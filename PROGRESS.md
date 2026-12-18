@@ -1,5 +1,14 @@
 # IssueRadar implementation
 
+## Live tracking and deployment on 18 December 2026
+
+- [x] Removed the demo workspace from the runtime and moved sample records into browser tests.
+- [x] Completed a full and incremental scan of pallets/werkzeug. All eight titles and issue URLs matched the GitHub API. Chrome displayed all eight links.
+- [x] Confirmed two potential recommendations, four assignments and two open PR classifications in the local snapshot.
+- [x] Added required authentication for network binds, a protected Compose configuration, graceful shutdown and a GitHub Actions container check.
+- [x] Production build, 43 automated tests and six Chrome tests passed. The production dependency audit reported zero known vulnerabilities.
+- [ ] Docker startup awaits a Docker-capable host or the GitHub Actions run. The current installation runs locally.
+
 - [x] Review the brief, local runtime and public API access
 - [x] Build GitHub discovery, pagination, synchronization and persistence
 - [x] Implement availability, competition, quality and ranking with evidence

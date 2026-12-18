@@ -9,7 +9,6 @@ import {
   ChevronDown,
   CircleCheck,
   Compass,
-  FlaskConical,
   FolderGit2,
   Layers,
   Menu as Bars,
@@ -77,7 +76,6 @@ function Stats({ data }: { data: Snapshot }) {
 }
 function App() {
   const [data, setData] = useState<Snapshot>(),
-    [demo, setDemo] = useState(localStorage.workspace !== 'live'),
     [screen, go] = useState(0),
     [repo, setRepo] = useState(''),
     [dark, setDark] = useState(localStorage.theme === 'dark'),
@@ -98,21 +96,13 @@ function App() {
     select('')
     window.scrollTo(0, 0)
   }
-  function changeWorkspace(isDemo: boolean) {
-    localStorage.workspace = isDemo ? 'sample' : 'live'
-    setDemo(isDemo)
-    setData(undefined)
-    cursor.current = undefined
-    navigate(0)
-  }
-  async function load(sample = demo) {
+  async function load() {
     const id = ++request.current
     try {
-      const s = await api<Snapshot>('state', sample)
+      const s = await api<Snapshot>('state')
       if (id !== request.current) return
       const latest = s.feed[0]?.id || 0
       if (
-        !sample &&
         s.settings.notify &&
         cursor.current !== undefined &&
         latest > cursor.current &&
@@ -129,12 +119,12 @@ function App() {
   }
   useEffect(() => {
     load()
-  }, [demo])
+  }, [])
   const busy = !!data?.repos.some((r) => ['queued', 'scanning'].includes(r.state))
   useEffect(() => {
     const t = setInterval(() => load(), busy ? 2800 : 25000)
     return () => clearInterval(t)
-  }, [demo, busy])
+  }, [busy])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     localStorage.theme = dark ? 'dark' : 'light'
@@ -150,7 +140,7 @@ function App() {
   }, [toast])
   const send: Send = async (path, body, message) => {
     try {
-      await api(path, demo, body)
+      await api(path, body)
       await load()
       if (message) setToast(message)
       return true
@@ -160,10 +150,10 @@ function App() {
     }
   }
   async function added(ids: string[]) {
-    await api('sources', false, { repos: ids })
+    await api('sources', { repos: ids })
     setAdd(false)
-    changeWorkspace(false)
-    await load(false)
+    navigate(0)
+    await load()
     setToast('Live scan queued')
   }
   function mark(i: Issue, m: Partial<Mark>) {
@@ -174,18 +164,12 @@ function App() {
     )
   }
   async function scan(full = false) {
-    if ((demo && !full) || !data?.repos.some((x) => x.enabled)) {
+    if (!data?.repos.some((x) => x.enabled)) {
       setAdd(true)
       return
     }
     work(true)
-    await send(
-      'scan',
-      { full },
-      demo
-        ? 'Sample issues re-ranked. Add repositories to scan GitHub.'
-        : (full ? 'Full' : 'Incremental') + ' scan queued',
-    )
+    await send('scan', { full }, (full ? 'Full' : 'Incremental') + ' scan queued')
     work(false)
   }
   if (!data)
@@ -222,12 +206,12 @@ function App() {
         {n === 1 && <span className="counter">{watch}</span>}
         {n === 2 &&
           data.feed.length > 0 &&
-          Number(localStorage['read' + demo] || 0) < data.feed[0].id &&
+          Number(localStorage.lastReadEvent || localStorage.readfalse || 0) < data.feed[0].id &&
           screen !== 2 && <span className="dot" />}
       </button>
     )
   }
-  if (screen === 2) localStorage['read' + demo] = data.feed[0]?.id || 0
+  if (screen === 2) localStorage.lastReadEvent = data.feed[0]?.id || 0
   return (
     <>
       {open && <div className="backdrop" onClick={() => setOpen(false)} />}
@@ -274,11 +258,15 @@ function App() {
             <span className={'toggle ' + (dark ? 'on' : '')} />
           </button>
           {navButton(5)}
-          <button className="workspace" onClick={() => changeWorkspace(!demo)}>
-            <div className="wsIcon">{demo ? <FlaskConical /> : <Radio />}</div>
+          <button className="workspace" onClick={() => navigate(4)}>
+            <div className="wsIcon">
+              <Radio />
+            </div>
             <span>
-              {demo ? 'Demo workspace' : 'Live workspace'}
-              <small>{demo ? 'Switch to live data' : 'View sample data'}</small>
+              GitHub tracking
+              <small>
+                {repos.length} active {repos.length === 1 ? 'repository' : 'repositories'}
+              </small>
             </span>
             <ArrowRight />
           </button>
@@ -292,15 +280,9 @@ function App() {
                 <Bars />
               </button>
               <h1>{nav[screen][0]}</h1>
-              {demo && (
-                <button
-                  className="sample"
-                  title="Switch to live workspace"
-                  onClick={() => changeWorkspace(false)}
-                >
-                  Demo data
-                </button>
-              )}
+              <span className="liveSource" title="Public GitHub issues from your latest scan">
+                GitHub
+              </span>
             </div>
             <div className="topActions">
               {screen !== 5 && (

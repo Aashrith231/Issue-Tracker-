@@ -1,5 +1,5 @@
 import { link, profile, type Raw, type Metric, type Note } from '../shared/model.js'
-import { Store } from './store.js'
+import { Store } from '../server/store.js'
 
 // Fictional examples. Never send these rows to GitHub or the live database.
 const sources = [

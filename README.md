@@ -14,47 +14,60 @@ npm start
 
 Open [IssueRadar on localhost](http://127.0.0.1:4173). For development, run `npm run dev` instead of the build and start commands. On systems with PowerShell script restrictions use `npm.cmd`. Node 22 can print an experimental warning for its built-in SQLite module.
 
-1. The first visit opens **Demo data**, a fictional workspace with independent settings, bookmarks, sample statistics and timelines. Example repository names refer to real projects. Example issue numbers and discussions are fictional. No demo issue is looked up on GitHub.
+1. The dashboard opens your saved GitHub workspace. A new installation starts empty. Only repositories added to this installation are monitored. Fictional data is confined to isolated browser tests.
 2. Click **Scan now** or **Repositories → Add repositories**. Enter public GitHub organization URLs, repository URLs or owner/repository pairs, separated by lines, commas or spaces. Organization discovery skips archived and disabled repositories. Review the selection before starting. Repository names are validated against GitHub by the worker.
-3. **Add and scan** switches to live data. Progress and retry times appear on the dashboard and in Repositories. Repository switches pause monitoring and hide the associated issues without deleting their history. Repeat organization discovery to pick up newly created repositories.
+3. **Add and scan** queues the selected repositories. Progress and retry times appear on the dashboard and in Repositories. Repository switches pause monitoring and hide the associated issues without deleting their history. Repeat organization discovery to pick up newly created repositories.
 4. Start with **Recommended**. Use **All issues** to inspect excluded claims, uncertain evidence and other statuses. Click a card for the evidence, score breakdown, investigation roadmap and contribution rules. The bookmark saves the issue. The overflow menu tracks investigations and dismissals locally.
-5. Use **Settings** in the live workspace to change weights and scan frequency. The main scan button queues an incremental scan after the initial sync. The adjacent menu offers a full scan. The download menu exports all filtered results across pages as CSV or JSON. Demo exports identify themselves.
+5. Use **Settings** in the live workspace to change weights and scan frequency. The main scan button queues an incremental scan after the initial sync. The adjacent menu offers a full scan. The download menu exports all filtered results across pages as CSV or JSON.
 6. Use **Activity feed** for changes or new opportunities. GSoC mode adjusts the default ordering and highlights deeper work. Filter contribution scope to separate introductory and substantial issues.
 
 ## Configuration and privacy
 
-Copy `.env.example` to `.env` next to package.json and restart the server after changing it. Existing process environment variables take precedence. All values are optional.
+Copy `.env.example` to `.env` next to package.json and restart the server after changing it. Existing process environment variables take precedence. Loopback-only use works with the defaults. Docker and remote access require an application password.
 
 | Setting | Behavior |
 | --- | --- |
+| APP_PASSWORD | Required for Docker, a network listener or PUBLIC_HOST. Use a unique random password of at least 16 characters. The HTTP Basic username is `issueradar`. |
 | GITHUB_TOKEN | Server-only personal access token. Use a minimally scoped, read-only token limited to public data. Enables batched GraphQL closing references and increases the available API budget. |
-| DATA_DIR | SQLite directory, default `data`. The separate demo database lives in the example subdirectory. |
+| DATA_DIR | SQLite directory, default `data`. Mount this directory on persistent storage when hosting. |
 | HOST, PORT | Default `127.0.0.1` and `4173`. Keep the service on loopback for local use. |
-| PUBLIC_HOST | Additional allowed hostname for an authenticated reverse proxy, without a port. Preserve the original Host header. |
+| PUBLIC_HOST | Additional allowed hostname for an HTTPS reverse proxy, without a port. Preserve the original Host header. |
 | WEBHOOK_URL | Optional trusted HTTPS endpoint. After a live job, the server posts JSON containing repository, count and up to 50 recent change events. This shares issue metadata with that endpoint. |
 | ALLOW_CLONE | Set to `1` to show the per-issue shallow clone action. Requires Git and temporary disk space. |
 
 The API returns booleans for credential availability. No browser token entry or storage is required. Never put secrets in Vite variables, URLs or commits. Keep the environment file private. The database stores fetched content, issue history and bookmarks in plaintext. Use OS permissions and encrypted storage where appropriate. Backup the whole data directory with the service stopped, including any WAL files. Excluding a repository retains local data.
 
-This is a single-user installation. There is no built-in login or tenant isolation. Do not expose the service or development server directly to the public internet. For remote use, put production behind an authenticated TLS proxy or private network. The server validates Host and write origins, requires JSON mutations, restricts GitHub requests to fixed hosts, blocks redirects and validates source names. Repository content is rendered as text. If source inspection is enabled, a temporary bare clone is read without executing any project code or installing dependencies. Only enable it where network and disk usage are acceptable.
+Each installation has one shared workspace. Anyone with its password can view and modify all tracked repositories and settings. Serve remote access through HTTPS because HTTP Basic sends credentials with requests. The production listener requires a password for non-loopback binds or a configured public hostname. The health endpoint is public. Development mode is loopback-only. The server validates Host and write origins, requires JSON mutations, restricts GitHub requests to fixed hosts, blocks redirects and validates source names. Repository content is rendered as text. If source inspection is enabled, a temporary bare clone is read without executing any project code or installing dependencies. Only enable it where network and disk usage are acceptable.
 
 ## Container deployment
 
-Docker Engine and Compose v2 are required. From this directory run
+Use Docker Engine and Compose v2. Copy `.env.example` to `.env` and set `APP_PASSWORD` before starting. Generate a password locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set `GITHUB_TOKEN` for larger repositories. From this directory run
 
 ```sh
-docker compose up --build -d
+docker compose up --build --wait
 docker compose logs -f issueradar
 ```
 
-Open [the dashboard](http://127.0.0.1:4173). The Compose configuration binds the host port to loopback and mounts the named volume `radar-data`. The runtime uses an unprivileged Node user. The health check queries `/api/health`. Set environment values in the launching environment or a private `.env` file. The build context uses an allowlist and excludes credentials and runtime data. Stop with `docker compose down` to retain the volume. Avoid running multiple workers against the same database.
+Open [the dashboard](http://127.0.0.1:4173) and sign in as `issueradar` with your application password. The Compose configuration binds the host port to loopback and mounts the named volume `radar-data`. The runtime uses an unprivileged Node user. The health check queries `/api/health`. Set environment values in the launching environment or a private `.env` file. The build context uses an allowlist and excludes credentials and runtime data. Stop with `docker compose down` to retain the volume. Avoid running multiple workers against the same database.
+
+### Serving a domain
+
+For a single Linux host, point your domain at the host, allow ports 80 and 443, and set `PUBLIC_HOST` to the exact hostname in `.env`. Keep the Compose port on loopback. Run Caddy on the host with the following site block, substituting your hostname and configured host port.
+
+```caddyfile
+radar.example.org {
+    reverse_proxy 127.0.0.1:4173
+}
+```
+
+After changing environment values, run `docker compose up -d --wait`. Verify the public HTTPS health endpoint returns `{"ok":true}` and an anonymous request to `/api/state` returns HTTP 401. Use a single always-on instance with writable persistent storage. Static hosting cannot run the Node worker or SQLite database. The GitHub Actions workflow runs tests, builds the image and checks startup and authentication on pushes and pull requests.
 
 ## Architecture
 
-- **Browser** — React, TypeScript, Vite, Inter and Lucide. The client displays snapshots, filters and sorts locally, paginates in groups of 12, and polls more frequently during scans. Preferences and issue marks persist in SQLite. The active workspace, theme and last-read feed position are browser-local.
+- **Browser** — React, TypeScript, Vite, Inter and Lucide. The client displays snapshots, filters and sorts locally, paginates in groups of 12, and polls more frequently during scans. Preferences and issue marks persist in SQLite. Theme and last-read feed position are browser-local.
 - **Server** — Express and Zod handle inputs, source selection, settings, exports through the client, issue marks and inspection. The server serves the built frontend from the same origin. Shared types and the normalized ranking function live in `shared/model.ts`.
 - **Storage and worker** — Node SQLite uses WAL, parameterized queries, unique repository/issue keys, saved marks, recent events, HTTP cache and scan state. A single asynchronous worker drains the durable queue while the process runs. Interrupted jobs are requeued on restart. Monitoring defaults to hourly. The server can run with the browser closed. Browser notifications require an open tab and permission. Webhook failures are logged without automatic delivery retries.
-- **GitHub** — The initial scan paginates open issues and PRs separately. Incremental scans use the last successful scan start with a one-minute overlap, check changed and closed issues and revisit existing or newly referenced open PRs. Comments, timeline events and dependency details are fetched as needed. Token-backed GraphQL supplements REST with up to 30 closing PR links per issue. A failed GraphQL query falls back to REST. The scanner checks recent commits, the default-branch tree, contribution guides and sampled history. Read the [GitHub issue API](https://docs.github.com/en/rest/issues/issues) and [Octokit GraphQL schema](https://github.com/octokit/graphql-schema/blob/master/schema.graphql) for the underlying fields.
+- **GitHub** — The initial scan paginates open issues and PRs separately. Incremental scans use the last successful scan start with a one-minute overlap, check changed and closed issues and revisit existing or newly referenced open PRs. Comments, timeline events and dependency details are fetched as needed. Token-backed GraphQL supplements REST with up to 30 closing PR links per issue. A failed GraphQL query falls back to REST. Full scans refresh recent commits, the default-branch tree, contribution guides and sampled history. Incremental scans refresh this profile daily while checking issue and PR changes on each pass. Read the [GitHub issue API](https://docs.github.com/en/rest/issues/issues) and [Octokit GraphQL schema](https://github.com/octokit/graphql-schema/blob/master/schema.graphql) for the underlying fields.
 - **Recovery** — Conditional ETags reuse unchanged responses. Successful REST pages can be reused while resuming a paused job for up to seven days. Network errors and server faults get bounded retries. Rate-limit reset and retry headers schedule later work. Failed jobs show status in Repositories. The completed sync watermark advances only after success. Partial results can be visible while a job is running or waiting.
 - **Investigation** — Paths, test files and similar merged changes are lexical matches. The optional inspection step reads up to four matching GitHub files or twelve files from a temporary clone. Recognized declarations are verified in source, and framework names come from manifest matches. Neither establishes causal relevance. The roadmap suggests investigation steps without generating changes.
 

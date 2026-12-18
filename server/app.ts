@@ -1,11 +1,11 @@
 import express from 'express'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { defaults, type Snapshot } from '../shared/model.js'
 import { Github, GitError, source } from './github.js'
 import { Store } from './store.js'
 import { Scanner } from './scan.js'
 import { inspect } from './inspect.js'
-import { seed } from './sample.js'
 
 const repo = z
   .string()
@@ -30,12 +30,14 @@ const settings = z.object({
   notify: z.boolean(),
   weights,
 })
-export function createApp(db: Store, demo: Store, gh = new Github(db)) {
+export function createApp(db: Store, gh = new Github(db)) {
   const app = express(),
     scanner = new Scanner(db, gh)
-  seed(demo)
   app.disable('x-powered-by')
   const hosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', process.env.PUBLIC_HOST?.toLowerCase()])
+  const password = process.env.APP_PASSWORD
+  const hash = (value: string) => createHash('sha256').update(value).digest()
+  const expected = password ? hash('Basic ' + Buffer.from('issueradar:' + password).toString('base64')) : null
   app.use((req, res, next) => {
     if (!req.hostname || !hosts.has(req.hostname.toLowerCase()))
       return res.status(403).send('Unrecognized host')
@@ -47,6 +49,14 @@ export function createApp(db: Store, demo: Store, gh = new Github(db)) {
       'Content-Security-Policy':
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
     })
+    if (
+      expected &&
+      req.path !== '/api/health' &&
+      !timingSafeEqual(hash(req.get('authorization') || ''), expected)
+    ) {
+      res.set('WWW-Authenticate', 'Basic realm="IssueRadar", charset="UTF-8"')
+      return res.status(401).json({ error: 'Sign in to IssueRadar.' })
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const origin = req.get('origin')
       if (
@@ -61,24 +71,21 @@ export function createApp(db: Store, demo: Store, gh = new Github(db)) {
     res.set('Cache-Control', 'no-store')
     next()
   })
-  const store = (req: express.Request) => (req.query.demo === '1' ? demo : db)
   app.get('/api/health', (_req, res) => {
     db.all('SELECT 1')
     res.json({ ok: true })
   })
-  app.get('/api/state', (req, res) => {
-    const s = store(req)
+  app.get('/api/state', (_req, res) => {
     const result: Snapshot = {
-      demo: s === demo,
-      repos: s.repos(),
-      issues: s.issues(),
-      closed: s.closed(),
-      feed: s.feed(),
-      settings: s.settings(),
+      repos: db.repos(),
+      issues: db.issues(),
+      closed: db.closed(),
+      feed: db.feed(),
+      settings: db.settings(),
       token: gh.authenticated,
       clone: process.env.ALLOW_CLONE === '1',
       webhook: !!process.env.WEBHOOK_URL,
-      history: s.get('history', []),
+      history: db.get('history', []),
       rate: gh.remaining,
       reset: gh.reset,
     }
@@ -100,39 +107,35 @@ export function createApp(db: Store, demo: Store, gh = new Github(db)) {
     res.json({ ok: true })
   })
   app.post('/api/repository', (req, res) => {
-    const s = store(req),
-      { id, enabled } = z.object({ id: repo, enabled: z.boolean() }).parse(req.body)
-    s.run(
+    const { id, enabled } = z.object({ id: repo, enabled: z.boolean() }).parse(req.body)
+    db.run(
       "UPDATE repos SET enabled=?,state=?,retry=0,error='',progress='' WHERE id=?",
       +enabled,
-      enabled && s !== demo ? 'queued' : 'idle',
+      enabled ? 'queued' : 'idle',
       id,
     )
     res.json({ ok: true })
   })
   app.post('/api/scan', (req, res) => {
     const { full, id } = z.object({ full: z.boolean(), id: repo.optional() }).parse(req.body)
-    if (store(req) === demo) {
-      demo.run('UPDATE repos SET last=? WHERE enabled=1', new Date().toISOString())
-      demo.record()
-    } else scanner.queue(full, id)
+    scanner.queue(full, id)
     res.json({ ok: true })
   })
   app.post('/api/mark', (req, res) => {
     const { repo, num, saved, stage } = issue
       .extend({ saved: z.boolean(), stage: z.enum(['none', 'dismissed', 'investigating']) })
       .parse(req.body)
-    if (!store(req).mark(repo, num, { saved, stage })) throw new GitError('Issue not found.', 404)
+    if (!db.mark(repo, num, { saved, stage })) throw new GitError('Issue not found.', 404)
     res.json({ ok: true })
   })
   app.post('/api/settings', (req, res) => {
-    store(req).set('settings', settings.parse(req.body))
+    db.set('settings', settings.parse(req.body))
     res.json({ ok: true })
   })
   let inspecting = false
   app.post('/api/inspect', async (req, res) => {
     const { repo, num, local } = issue.extend({ local: z.boolean() }).parse(req.body)
-    if (store(req) === demo || (local && process.env.ALLOW_CLONE !== '1'))
+    if (local && process.env.ALLOW_CLONE !== '1')
       throw new GitError('Inspection is disabled in this workspace.', 400)
     if (inspecting) throw new GitError('An inspection is already running.', 409)
     const row = db.all('SELECT raw FROM issues WHERE repo=? AND num=?', repo, num)[0]

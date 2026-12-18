@@ -197,6 +197,7 @@ test('full scan → incremental withdrawal → closure retains local state and a
   worker.queue(false)
   await worker.tick()
   assert.ok(f.requests.some((r) => r.includes('since=')))
+  assert.equal(f.requests.filter((path) => path.startsWith('/git/trees/')).length, 1)
   assert.ok(db.issues()[0].saved)
   assert.equal(db.issues()[0].status, 'Available')
   assert.ok(db.feed().some((x) => x.kind === 'New opportunity'))

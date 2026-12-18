@@ -1,0 +1,26 @@
+name: Verify IssueRadar
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - name: Verify container startup and access control
+        run: |
+          export APP_PASSWORD="$(openssl rand -hex 24)"
+          docker compose up --build --wait --wait-timeout 100
+          curl -fsS http://127.0.0.1:4173/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/state)" = 401
+          curl -fsS -u "issueradar:$APP_PASSWORD" http://127.0.0.1:4173/api/state | jq -e '.issues == []'

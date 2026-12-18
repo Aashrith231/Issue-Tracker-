@@ -153,7 +153,6 @@ export interface Change {
 export type Settings = { weights: Weights; interval: number; notify: boolean }
 export type ClosedBookmark = Pick<Raw, 'repo' | 'num' | 'title'>
 export interface Snapshot {
-  demo: boolean
   repos: Repo[]
   issues: Issue[]
   closed: ClosedBookmark[]

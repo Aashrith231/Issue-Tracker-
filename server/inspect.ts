@@ -36,6 +36,8 @@ export async function inspect(gh: Github, r: Raw, p: Profile, local: boolean) {
         env: {
           ...process.env,
           GITHUB_TOKEN: '',
+          APP_PASSWORD: '',
+          WEBHOOK_URL: '',
           GIT_TERMINAL_PROMPT: '0',
           GIT_CONFIG_NOSYSTEM: '1',
           GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',

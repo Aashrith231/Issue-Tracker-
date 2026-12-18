@@ -7,8 +7,7 @@ import { createApp } from '../server/app.js'
 
 // Full browser → API → database → worker test. Only GitHub is replaced.
 test('fixture organization scan, new competing PR and isolated watchlist', async ({ page }) => {
-  const db = new Store(':memory:'),
-    demo = new Store(':memory:')
+  const db = new Store(':memory:')
   let competing = false
   const repo = 'fixture/project',
     url = 'https://github.com/' + repo
@@ -56,7 +55,7 @@ test('fixture organization scan, new competing PR and isolated watchlist', async
       })
     return json([])
   }
-  const { app, scanner } = createApp(db, demo, new Github(db, '', http))
+  const { app, scanner } = createApp(db, new Github(db, '', http))
   app.use(express.static('dist/web'))
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((resolve) => server.once('listening', resolve))
@@ -95,6 +94,5 @@ test('fixture organization scan, new competing PR and isolated watchlist', async
     clearInterval(interval)
     server.close()
     db.db.close()
-    demo.db.close()
   }
 })

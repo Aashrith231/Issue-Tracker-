@@ -500,7 +500,7 @@ progress::-webkit-progress-value {
   .heading h1 {
     font-size: 23px;
   }
-  .sample {
+  .liveSource {
     font-size: 10px;
   }
   .grid .issue {
@@ -542,7 +542,7 @@ progress::-webkit-progress-value {
     margin-bottom: 18px;
     align-items: center;
   }
-  .top .sample {
+  .top .liveSource {
     position: absolute;
     top: 50px;
     left: 49px;

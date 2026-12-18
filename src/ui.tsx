@@ -249,9 +249,9 @@ export function Spark({ values, index }: { values: number[]; index: number }) {
     </svg>
   )
 }
-export async function api<T>(path: string, demo: boolean, data?: unknown): Promise<T> {
+export async function api<T>(path: string, data?: unknown): Promise<T> {
   const res = await fetch(
-    '/api/' + path + '?demo=' + Number(demo),
+    '/api/' + path,
     data
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
       : {},

@@ -137,6 +137,8 @@ export class Scanner {
       if (!this.db.run('UPDATE repos SET progress=? WHERE id=? AND enabled=1', msg, id).changes)
         throw Error('Scan paused')
     }
+    const profileTime = this.db.get('profile-time:' + id, 0)
+    const refresh = !since || Date.now() - profileTime >= day
     const meta = await gh.request(base)
     if (meta.private) throw new GitError('Only public repositories are supported.', 400)
     Object.assign(p, {
@@ -144,7 +146,9 @@ export class Scanner {
       branch: meta.default_branch,
       archived: meta.archived,
       pushed: meta.pushed_at,
-      warnings: [],
+      warnings: refresh
+        ? []
+        : p.warnings.filter((w) => !w.startsWith('Open pull request') && !w.startsWith('GraphQL')),
     })
     this.db.saveProfile(id, p)
     update('Collecting issues and pull requests')
@@ -290,6 +294,27 @@ export class Scanner {
       update('Analyzing issue ' + (idx + 1) + ' of ' + items.length)
       this.db.put(raw, p)
     }
+    if (refresh) {
+      await this.refreshProfile(id, base, p, prs, update)
+      this.db.set('profile-time:' + id, Date.now())
+    }
+    update('Saving results')
+    this.db.saveProfile(id, p)
+    this.db.set('checkpoint:' + id, { start: '', since: '' })
+    this.db.run(
+      "UPDATE repos SET last=?,full=0,state='idle',retry=0,error='',progress='' WHERE id=?",
+      start,
+      id,
+    )
+  }
+  private async refreshProfile(
+    id: string,
+    base: string,
+    p: ReturnType<Store['profile']>,
+    prs: Pull[],
+    update: (msg: string) => void,
+  ) {
+    const gh = this.gh
     const responses = this.db.raws(id).flatMap((raw) => {
       const first = raw.notes.find((n) => n.maintainer && !n.event && n.by !== raw.by)
       return first ? [hours(raw.created, first.at)] : []
@@ -373,13 +398,5 @@ export class Scanner {
       p.review = metric(reviews)
       p.ignored = metric(ignored)
     })
-    update('Saving results')
-    this.db.saveProfile(id, p)
-    this.db.set('checkpoint:' + id, { start: '', since: '' })
-    this.db.run(
-      "UPDATE repos SET last=?,full=0,state='idle',retry=0,error='',progress='' WHERE id=?",
-      start,
-      id,
-    )
   }
 }

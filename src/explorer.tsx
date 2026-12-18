@@ -166,15 +166,15 @@ function FiltersModal({
     </Dialog>
   )
 }
-export function saveExport(rows: Issue[], json: boolean, demo: boolean) {
+export function saveExport(rows: Issue[], json: boolean) {
   const cell = (v: unknown) => {
     const s = String(v ?? '')
     return '"' + (/^[\s]*[=+@-]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"'
   }
   const data = rows.map((i) => ({
     ...i,
-    dataset: demo ? 'Example' : 'GitHub',
-    url: demo ? '' : link(i.repo, i.num),
+    dataset: 'GitHub',
+    url: link(i.repo, i.num),
   }))
   const cols = [
     'dataset',
@@ -201,7 +201,7 @@ export function saveExport(rows: Issue[], json: boolean, demo: boolean) {
   a.href = URL.createObjectURL(
     new Blob([content], { type: json ? 'application/json' : 'text/csv;charset=utf-8' }),
   )
-  a.download = 'issueradar-' + (demo ? 'sample-' : '') + 'issues.' + (json ? 'json' : 'csv')
+  a.download = 'issueradar-' + 'issues.' + (json ? 'json' : 'csv')
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
@@ -229,19 +229,7 @@ export function Actions({ i, mark }: { i: Issue; mark: MarkIssue }) {
     </div>
   )
 }
-function Card({
-  i,
-  detail,
-  mark,
-  demo,
-  gsoc,
-}: {
-  i: Issue
-  detail: SelectIssue
-  mark: MarkIssue
-  demo: boolean
-  gsoc: boolean
-}) {
+function Card({ i, detail, mark, gsoc }: { i: Issue; detail: SelectIssue; mark: MarkIssue; gsoc: boolean }) {
   return (
     <article className="issue" onClick={() => detail(i)}>
       <div className="gauge">
@@ -274,11 +262,9 @@ function Card({
           >
             {i.title}
           </button>
-          {!demo && (
-            <External href={link(i.repo, i.num)} className="out">
-              <span className="sr">View on GitHub</span>
-            </External>
-          )}
+          <External href={link(i.repo, i.num)} className="out">
+            <span className="sr">View on GitHub</span>
+          </External>
         </h3>
         <Badges i={i} />
         <div className="why">
@@ -477,8 +463,8 @@ export function Explorer({
           </button>
         </div>
         <Menu label="Export results" trigger={<Download />}>
-          <button onClick={() => saveExport(rows, false, data.demo)}>Export CSV</button>
-          <button onClick={() => saveExport(rows, true, data.demo)}>Export JSON</button>
+          <button onClick={() => saveExport(rows, false)}>Export CSV</button>
+          <button onClick={() => saveExport(rows, true)}>Export JSON</button>
         </Menu>
       </div>
       {active.length > 0 && (
@@ -496,7 +482,7 @@ export function Explorer({
       )}
       <div className={'issues ' + (grid ? 'grid' : '')}>
         {rows.slice(current * per, current * per + per).map((i) => (
-          <Card i={i} mark={mark} detail={detail} gsoc={gsoc} demo={data.demo} key={key(i)} />
+          <Card i={i} mark={mark} detail={detail} gsoc={gsoc} key={key(i)} />
         ))}
       </div>
       {!rows.length && (

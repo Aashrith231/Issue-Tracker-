@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 async function home(page: Page) {
-  await page.goto('/')
+  await page.goto('http://127.0.0.1:4192/')
   await expect(page.getByRole('heading', { name: 'Issue explorer' })).toBeVisible()
-  await expect(page.getByText('Demo data', { exact: true })).toBeVisible()
+  await expect(page.getByText('GitHub', { exact: true })).toBeVisible()
 }
 test('ranking, filters, search, issue evidence, GSoC and export', async ({ page }) => {
   await home(page)
@@ -34,7 +34,7 @@ test('ranking, filters, search, issue evidence, GSoC and export', async ({ page 
   await page.getByText('Export CSV').click()
   const file = await promise
   const output = readFileSync(await file.path(), 'utf8')
-  expect(output).toContain('Example')
+  expect(output).toContain('https://github.com/vercel/next.js/issues/78214')
   expect(output).toContain('hydration')
   expect(output).not.toContain('cursor position')
 })
@@ -79,7 +79,7 @@ test('activity, analytics, repository inclusion, settings and workspace isolatio
   await page.getByLabel('Scan interval').selectOption('30')
   await page.getByText('Save settings').click()
   await expect(page.getByRole('status')).toContainText('saved')
-  await page.getByText('Switch to live data').click()
+  await page.goto('/')
   await expect(page.locator('article')).toHaveCount(0)
   await page.getByText('Connect a repository').waitFor()
   await page.locator('main').getByRole('button', { name: 'Add repositories' }).click()
@@ -119,4 +119,5 @@ test('server denies cross-origin writes and rejects unknown hosts and malformed 
   expect(c.status()).toBe(400)
   const d = await request.get('/api/state')
   expect((await d.json()).repos).toEqual([])
+  expect((await (await request.get('/api/state?demo=1')).json()).issues).toEqual([])
 })

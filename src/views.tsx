@@ -26,7 +26,7 @@ export function Add({ close, added }: { close: () => void; added: (ids: string[]
         await added(chosen)
         return
       }
-      const data = await api<{ repos: string[] }>('discover', false, {
+      const data = await api<{ repos: string[] }>('discover', {
         sources: text
           .trim()
           .split(/[\s,;]+/)
@@ -154,11 +154,7 @@ export function Preferences({ data, send }: { data: Snapshot; send: Send }) {
       </section>
       <section className="panel">
         <h2>Monitoring</h2>
-        <p>
-          {data.demo
-            ? 'Sample settings apply only to the example workspace. Automatic scans run in the live workspace.'
-            : 'The server scans included repositories even when this tab is closed.'}
-        </p>
+        <p>The server scans included repositories even when this tab is closed.</p>
         <label>
           Scan interval
           <select value={s.interval} onChange={(e) => set({ ...s, interval: +e.target.value })}>
@@ -258,13 +254,7 @@ export function Repositories({
                 {r.enabled && (
                   <button
                     className="outline"
-                    onClick={() =>
-                      send(
-                        'scan',
-                        { id: r.id, full: true },
-                        data.demo ? 'Sample ranking refreshed' : 'Full scan queued',
-                      )
-                    }
+                    onClick={() => send('scan', { id: r.id, full: true }, 'Full scan queued')}
                   >
                     <RefreshCw />
                     Full scan
@@ -422,7 +412,7 @@ export function Feed({ data, detail }: { data: Snapshot; detail: (i: Issue) => v
                   {i ? (
                     <button onClick={() => detail(i)}>{e.title}</button>
                   ) : (
-                    <External href={link(e.repo, data.demo ? undefined : e.num)}>{e.title}</External>
+                    <External href={link(e.repo, e.num)}>{e.title}</External>
                   )}
                 </h3>
                 <span>
